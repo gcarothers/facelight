@@ -63,7 +63,12 @@ import os
     public func readState(of address: UInt16) async throws -> FixtureState {
         try await ensureConnected()
         let ticket = waiters.expect(address)
-        try await send(AmaranPayload.readState(), to: address)
+        do {
+            try await send(AmaranPayload.readState(), to: address)
+        } catch {
+            waiters.cancel(ticket)
+            throw error
+        }
         guard let state = await waiters.result(of: ticket, timeout: Self.replyTimeout) else { throw LinkError.noReply }
         scheduleIdleDisconnect()
         return state

@@ -45,6 +45,11 @@ import Foundation
         }
     }
 
+    /// Ends a ticket whose request was never sent.
+    func cancel(_ ticket: Ticket) {
+        entries.removeAll { $0.ticket == ticket }
+    }
+
     func wait(for address: UInt16, timeout: Duration) async -> FixtureState? {
         await result(of: expect(address), timeout: timeout)
     }

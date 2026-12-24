@@ -69,3 +69,13 @@ private let lit = hex("d5010000004061181902")  // CCT 3900K, intensity 100
     waiters.deliver(source: 3, opCode: 0x26, parameters: lit)
     #expect(await waiters.result(of: ticket, timeout: .milliseconds(300))?.intensity == 100)
 }
+
+/// A read whose request never went out cancels its ticket, so the light's next reply goes to the
+/// next read instead of to a ticket nobody is waiting on.
+@MainActor @Test func cancelledTicketDoesNotTakeTheNextReply() async {
+    let waiters = ReplyWaiters()
+    waiters.cancel(waiters.expect(3))
+    let ticket = waiters.expect(3)
+    waiters.deliver(source: 3, opCode: 0x26, parameters: lit)
+    #expect(await waiters.result(of: ticket, timeout: .milliseconds(50)) == AmaranPayload.decodeState(lit))
+}
