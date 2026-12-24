@@ -1,0 +1,125 @@
+import FaceLightCore
+import Foundation
+import Observation
+
+/// What the menu shows and does. The menu and the Shortcuts actions share the one instance.
+@MainActor @Observable final class LightsModel {
+    static let shared = LightsModel()
+
+    struct LightRow: Identifiable {
+        let name: String
+        var percent: Double
+        var failure: String?
+        var id: String { name }
+    }
+
+    var rows = [LightRow(name: Settings.keyLightName, percent: 0), LightRow(name: Settings.fillLightName, percent: 0)]
+    var kelvin = Double(Settings.nightLevels.kelvin)
+    private(set) var busy = false
+    private(set) var notice: String?
+    private(set) var hasWarning = false
+    private(set) var controlsEnabled = false
+    var anyLit: Bool { rows.contains { $0.failure == nil && $0.percent > 0 } }
+
+    private var key: MeshFile.Light?
+    private var fill: MeshFile.Light?
+    private var session: MeshSession?
+    private var controller: LightController?
+    private var throttle = SendThrottle()
+    private var lastKelvin: [UInt16: Int] = [:]
+
+    private init() {
+        do {
+            let file = try MeshConfig.load(from: Settings.meshFileURL)
+            key = file.light(named: Settings.keyLightName)
+            fill = file.light(named: Settings.fillLightName)
+            let session = try MeshSession(meshFile: file)
+            self.session = session
+            controller = LightController(link: session)
+            controlsEnabled = true
+        } catch let error as MeshConfigError {
+            notice = error.reason
+        } catch {
+            notice = "Can't set up the mesh network from mesh.json"
+        }
+    }
+
+    /// Reads both lights so the menu shows their real state. Called when the menu opens.
+    func refresh() async {
+        guard let controller, let key, let fill, !busy else { return }
+        busy = true
+        defer { busy = false }
+        update(await controller.read([key, fill]))
+    }
+
+    func lightsOn() async -> [LightResult] {
+        let (levels, usedNightFallback) = CallLevels.levels(at: .now, location: LocationProvider.shared.lastKnown)
+        LocationProvider.shared.refresh()
+        let results = await run { key, fill in Commands.onTargets(levels, key: key, fill: fill) }
+        if controlsEnabled { notice = usedNightFallback ? "No location; using night levels" : nil }
+        return results
+    }
+
+    func lightsOff() async -> [LightResult] {
+        await run { [lastKelvin] key, fill in Commands.offTargets(key: key, fill: fill, lastKelvin: lastKelvin) }
+    }
+
+    /// A brightness slider moved. While dragging, sends are throttled and not confirmed; the release
+    /// is confirmed by a read-back.
+    func brightnessChanged(_ name: String, percent: Double, editing: Bool) async {
+        guard let light = [key, fill].compactMap({ $0 }).first(where: { $0.name == name }) else { return }
+        await manual([LightTarget(name: light.name, address: light.address,
+                                  kelvin: Commands.manualKelvin(kelvin), intensity: Commands.intensity(percent: percent))],
+                     editing: editing)
+    }
+
+    /// The color temperature slider moved. Both lights always get the same color temperature.
+    func kelvinChanged(_ kelvin: Double, editing: Bool) async {
+        let targets = zip([key, fill], rows).compactMap { light, row in
+            light.map { LightTarget(name: $0.name, address: $0.address, kelvin: Commands.manualKelvin(kelvin),
+                                    intensity: Commands.intensity(percent: row.percent)) }
+        }
+        await manual(targets, editing: editing)
+    }
+
+    private func manual(_ targets: [LightTarget], editing: Bool) async {
+        guard let controller, !targets.isEmpty else { return }
+        if editing {
+            if throttle.shouldSend(at: .now) { await controller.sendUnconfirmed(targets) }
+        } else {
+            update(await controller.apply(targets))
+        }
+    }
+
+    private func run(_ makeTargets: (MeshFile.Light, MeshFile.Light) -> [LightTarget]) async -> [LightResult] {
+        guard let controller, let key, let fill else {
+            let reason = notice ?? "not set up"
+            return [Settings.keyLightName, Settings.fillLightName].map { .failed(name: $0, reason: reason) }
+        }
+        busy = true
+        defer { busy = false }
+        let results = await controller.apply(makeTargets(key, fill))
+        update(results)
+        return results
+    }
+
+    private func update(_ results: [LightResult]) {
+        for result in results {
+            switch result {
+            case .confirmed(let name, let state):
+                guard let index = rows.firstIndex(where: { $0.name == name }) else { continue }
+                rows[index].percent = Double(state.intensity) / 10
+                rows[index].failure = nil
+                if let stateKelvin = state.kelvin, let address = [key, fill].compactMap({ $0 }).first(where: { $0.name == name })?.address {
+                    lastKelvin[address] = stateKelvin
+                    // The slider shows the key light's color temperature when the two differ.
+                    if name == Settings.keyLightName || lastKelvin[key?.address ?? 0] == nil { kelvin = Double(stateKelvin) }
+                }
+            case .failed(let name, let reason):
+                guard let index = rows.firstIndex(where: { $0.name == name }) else { continue }
+                rows[index].failure = reason
+            }
+        }
+        hasWarning = rows.contains { $0.failure != nil }
+    }
+}

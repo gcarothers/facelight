@@ -1,0 +1,33 @@
+# XcodeGen spec for FaceLight. Generate the project with `xcodegen generate`; the .xcodeproj is not committed.
+name: FaceLight
+options:
+  bundleIdPrefix: name.carothers
+  deploymentTarget:
+    macOS: "27.0"
+packages:
+  FaceLightCore:
+    path: Packages/FaceLightCore
+settings:
+  base:
+    DEVELOPMENT_TEAM: 5MX28GBBG3
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: NO
+targets:
+  FaceLight:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: FaceLightCore
+        product: FaceLightCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: name.carothers.FaceLight
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO

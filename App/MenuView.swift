@@ -1,0 +1,68 @@
+import FaceLightCore
+import SwiftUI
+
+struct MenuView: View {
+    @Bindable var model: LightsModel
+    @State private var openAtLogin = LoginItem.isEnabled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let notice = model.notice {
+                Text(notice).font(.callout).foregroundStyle(.orange)
+            }
+            ForEach($model.rows) { $row in
+                VStack(alignment: .leading, spacing: 2) {
+                    sliderRow(label: row.name, value: $row.percent, range: 0...100, step: 1,
+                              readout: model.busy ? "working…" : "\(Int(row.percent))%",
+                              disabled: row.failure != nil) { value, editing in
+                        await model.brightnessChanged(row.name, percent: value, editing: editing)
+                    }
+                    if let failure = row.failure {
+                        Text("\(row.name)  not reached: \(failure)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            sliderRow(label: "Color temp", value: $model.kelvin,
+                      range: Double(Settings.kelvinRange.lowerBound)...Double(Settings.kelvinRange.upperBound), step: 10,
+                      readout: model.busy ? "working…" : "\(Int(model.kelvin))K",
+                      disabled: model.rows.allSatisfy { $0.failure != nil }) { value, editing in
+                await model.kelvinChanged(value, editing: editing)
+            }
+            Divider()
+            Button("Lights On") { Task { _ = await model.lightsOn() } }
+            Button("Lights Off") { Task { _ = await model.lightsOff() } }
+            Divider()
+            Toggle("Open at Login", isOn: $openAtLogin)
+                .onChange(of: openAtLogin) { _, on in
+                    LoginItem.setEnabled(on)
+                    openAtLogin = LoginItem.isEnabled
+                }
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        }
+        .buttonStyle(.borderless)
+        .disabled(model.busy || !model.controlsEnabled)
+        .padding(14)
+        .frame(width: 320)
+        .task { await model.refresh() }
+    }
+
+    /// A labeled slider that reports each move while dragging (`editing: true`) and the release.
+    private func sliderRow(label: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double,
+                           readout: String, disabled: Bool,
+                           changed: @escaping @MainActor (Double, Bool) async -> Void) -> some View {
+        HStack {
+            Text(label).frame(width: 78, alignment: .leading)
+            Slider(value: Binding(
+                get: { value.wrappedValue },
+                set: { newValue in
+                    value.wrappedValue = newValue
+                    Task { await changed(newValue, true) }
+                }
+            ), in: range, step: step) { editing in
+                if !editing { Task { await changed(value.wrappedValue, false) } }
+            }
+            .disabled(disabled)
+            Text(readout).monospacedDigit().frame(width: 64, alignment: .trailing)
+        }
+    }
+}
