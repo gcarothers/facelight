@@ -1,0 +1,23 @@
+{
+  "netKey": "00112233445566778899AABBCCDDEEFF",
+  "appKey": "FFEEDDCCBBAA99887766554433221100",
+  "source": 32766,
+  "lights": [
+    {
+      "key": "right",
+      "name": "Right",
+      "mac": "00:00:00:00:00:03",
+      "address": 3,
+      "model": "25c",
+      "deviceKey": "0123456789ABCDEF0123456789ABCDEF"
+    },
+    {
+      "key": "left",
+      "name": "Left",
+      "mac": "00:00:00:00:00:08",
+      "address": 8,
+      "model": "25c",
+      "deviceKey": "FEDCBA9876543210FEDCBA9876543210"
+    }
+  ]
+}
