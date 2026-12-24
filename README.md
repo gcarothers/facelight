@@ -45,3 +45,7 @@ FaceLight's **Lights On** and **Lights Off** actions instead of running amaran-c
 FaceLight sends from mesh address `0x7FFC`, so it never collides with amaran-cli's daemon (`0x7FFE`)
 or Amaran Desktop (`0x0001`). `Settings.meshUUID` must never change: NordicMesh stores FaceLight's
 message sequence number under it, and the lights drop messages whose sequence number goes backwards.
+
+## License
+
+Apache License 2.0; see `LICENSE`. Parts ported from amaran-cli keep its MIT notice, in `NOTICE`.
