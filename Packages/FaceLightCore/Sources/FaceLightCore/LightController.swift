@@ -53,26 +53,48 @@ public enum LightResult: Equatable, Sendable {
         self.dragInterval = dragInterval
     }
 
-    /// Sets each target in order: send, wait for the light to settle, read back; on a mismatch,
-    /// send and read once more. A light that fails does not stop the next one, but a failed
-    /// connection fails the rest at once: every light is reached through the same connection.
+    /// Sends every target, waits once for the lights to settle, then reads each back, so the
+    /// lights change together; a light that mismatches is sent and read once more. A light that
+    /// fails does not stop the others, but a failed connection fails every light not yet confirmed
+    /// at once: every light is reached through the same connection.
     ///
     /// Replaces any drag value not yet sent to these lights, which would otherwise undo this.
     public func apply(_ targets: [LightTarget]) async -> [LightResult] {
         pendingDrags.removeAll { pending in targets.contains { $0.address == pending.address } }
         return await serialized { [self] in
-            var results: [LightResult] = []
-            var connectionFailure: String?
-            for target in targets {
-                if let connectionFailure {
-                    results.append(.failed(name: target.name, reason: connectionFailure))
-                    continue
+            var results: [UInt16: LightResult] = [:]
+            var unconfirmed = targets
+            do {
+                for _ in 0..<2 where !unconfirmed.isEmpty {
+                    for target in unconfirmed {
+                        try await link.send(AmaranPayload.cct(kelvin: target.kelvin, intensity: target.intensity),
+                                            to: target.address)
+                    }
+                    try await Task.sleep(for: settleDelay)
+                    var mismatched: [LightTarget] = []
+                    for target in unconfirmed {
+                        do {
+                            let state = try await link.readState(of: target.address)
+                            if matches(state, target) {
+                                results[target.address] = .confirmed(name: target.name, state: state)
+                            } else {
+                                mismatched.append(target)
+                            }
+                        } catch LinkError.noReply {
+                            results[target.address] = .failed(name: target.name, reason: LinkError.noReply.reason)
+                        }
+                    }
+                    unconfirmed = mismatched
                 }
-                let (result, error) = await set(target)
-                results.append(result)
-                if let error, Self.isConnectionFailure(error) { connectionFailure = Self.reason(for: error) }
+                for target in unconfirmed {
+                    results[target.address] = .failed(name: target.name, reason: Self.notConfirmed)
+                }
+            } catch {
+                for target in targets where results[target.address] == nil {
+                    results[target.address] = .failed(name: target.name, reason: Self.reason(for: error))
+                }
             }
-            return results
+            return targets.map { results[$0.address]! }
         }
     }
 
@@ -128,22 +150,6 @@ public enum LightResult: Equatable, Sendable {
             try? await Task.sleep(for: dragInterval)
         }
         dragPump = nil
-    }
-
-    /// The result, and the error that ended it, if one did.
-    private func set(_ target: LightTarget) async -> (LightResult, Error?) {
-        let payload = AmaranPayload.cct(kelvin: target.kelvin, intensity: target.intensity)
-        do {
-            for _ in 0..<2 {
-                try await link.send(payload, to: target.address)
-                try await Task.sleep(for: settleDelay)
-                let state = try await link.readState(of: target.address)
-                if matches(state, target) { return (.confirmed(name: target.name, state: state), nil) }
-            }
-            return (.failed(name: target.name, reason: Self.notConfirmed), nil)
-        } catch {
-            return (.failed(name: target.name, reason: Self.reason(for: error)), error)
-        }
     }
 
     /// True for a failure of the connection itself, as opposed to one light not answering.

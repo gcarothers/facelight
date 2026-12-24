@@ -17,7 +17,32 @@ private func confirmed(_ target: LightTarget) -> LightResult {
     let link = SimulatedLink()
     let results = await LightController(link: link, settleDelay: .zero).apply([left, right])
     #expect(results == [confirmed(left), confirmed(right)])
-    #expect(link.log == ["send 8 4110K 300", "read 8", "send 3 4110K 130", "read 3"])
+    #expect(link.log == ["send 8 4110K 300", "send 3 4110K 130", "read 8", "read 3"])
+}
+
+@MainActor @Test func resendsOnlyTheLightThatMismatched() async {
+    let link = SimulatedLink()
+    link.ignoreSends[3] = 1
+    let results = await LightController(link: link, settleDelay: .zero).apply([left, right])
+    #expect(results == [confirmed(left), confirmed(right)])
+    #expect(link.log == ["send 8 4110K 300", "send 3 4110K 130", "read 8", "read 3", "send 3 4110K 130", "read 3"])
+}
+
+@MainActor @Test func bothLightsShareOneSettleWait() async {
+    let link = SimulatedLink()
+    let clock = ContinuousClock()
+    let start = clock.now
+    _ = await LightController(link: link, settleDelay: .milliseconds(300)).apply([left, right])
+    // One light at a time would wait the settle delay twice, 600 ms.
+    #expect(clock.now - start < .milliseconds(500))
+}
+
+@MainActor @Test func connectionDropWhileSendingFailsEveryUnconfirmedLight() async {
+    let link = SimulatedLink()
+    link.connectionErrorOnSendTo = 3
+    let results = await LightController(link: link, settleDelay: .zero).apply([left, right])
+    #expect(results == [.failed(name: "Left", reason: "could not connect"), .failed(name: "Right", reason: "could not connect")])
+    #expect(link.log == ["send 8 4110K 300"])
 }
 
 @MainActor @Test func resendsOnceOnMismatch() async {
@@ -63,8 +88,8 @@ private func confirmed(_ target: LightTarget) -> LightResult {
     async let first = controller.apply([left, right])
     async let second = controller.apply(warm)
     _ = await (first, second)
-    let a = ["send 8 4110K 300", "read 8", "send 3 4110K 130", "read 3"]
-    let b = ["send 8 2700K 240", "read 8", "send 3 2700K 100", "read 3"]
+    let a = ["send 8 4110K 300", "send 3 4110K 130", "read 8", "read 3"]
+    let b = ["send 8 2700K 240", "send 3 2700K 100", "read 8", "read 3"]
     #expect(link.log == a + b || link.log == b + a)
 }
 

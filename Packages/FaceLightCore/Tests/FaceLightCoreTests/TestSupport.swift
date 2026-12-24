@@ -36,12 +36,15 @@ func withChecksum(_ bytes: [UInt8]) -> Data {
     var unreachable: Set<UInt16> = []
     /// When set, the link itself is down (no proxy, Bluetooth off): every call throws it.
     var connectionError: LinkError?
+    /// When set, the connection drops (`connectFailed`) as a send to this address starts.
+    var connectionErrorOnSendTo: UInt16?
     private(set) var connectAttempts = 0
     var log: [String] = []
 
     func send(_ payload: Data, to address: UInt16) async throws {
         try await Task.sleep(for: .milliseconds(5))
         if let connectionError { connectAttempts += 1; throw connectionError }
+        if connectionErrorOnSendTo == address { throw LinkError.connectFailed }
         if unreachable.contains(address) { return }
         var reply = [UInt8](payload)
         reply[1] |= 1
