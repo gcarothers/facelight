@@ -12,7 +12,7 @@ struct MenuView: View {
             }
             ForEach($model.rows) { $row in
                 VStack(alignment: .leading, spacing: 2) {
-                    sliderRow(label: row.name, value: $row.percent, range: 0...100, step: 1,
+                    sliderRow(label: row.name, value: $row.percent, range: 0...100,
                               readout: model.busy ? "working…" : "\(Int(row.percent))%",
                               disabled: row.failure != nil) { value, editing in
                         await model.brightnessChanged(row.name, percent: value, editing: editing)
@@ -23,7 +23,7 @@ struct MenuView: View {
                 }
             }
             sliderRow(label: "Color temp", value: $model.kelvin,
-                      range: Double(Settings.kelvinRange.lowerBound)...Double(Settings.kelvinRange.upperBound), step: 10,
+                      range: Double(Settings.kelvinRange.lowerBound)...Double(Settings.kelvinRange.upperBound),
                       readout: model.busy ? "working…" : "\(Int(model.kelvin))K",
                       disabled: model.rows.allSatisfy { $0.failure != nil }) { value, editing in
                 await model.kelvinChanged(value, editing: editing)
@@ -47,7 +47,9 @@ struct MenuView: View {
     }
 
     /// A labeled slider that reports each move while dragging (`editing: true`) and the release.
-    private func sliderRow(label: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double,
+    /// No `step:`: on macOS a stepped slider draws a tick mark for every step. Values are rounded in
+    /// `Commands` instead.
+    private func sliderRow(label: String, value: Binding<Double>, range: ClosedRange<Double>,
                            readout: String, disabled: Bool,
                            changed: @escaping @MainActor (Double, Bool) async -> Void) -> some View {
         HStack {
@@ -58,7 +60,7 @@ struct MenuView: View {
                     value.wrappedValue = newValue
                     Task { await changed(newValue, true) }
                 }
-            ), in: range, step: step) { editing in
+            ), in: range) { editing in
                 if !editing { Task { await changed(value.wrappedValue, false) } }
             }
             .disabled(disabled)
