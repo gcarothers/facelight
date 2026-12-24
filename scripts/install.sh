@@ -29,8 +29,8 @@ log=build/install.log
 echo "Building FaceLight (Release)…"
 if ! { xcodegen generate && xcodebuild -project FaceLight.xcodeproj -scheme FaceLight -configuration Release \
         -derivedDataPath build build; } >"$log" 2>&1; then
-    echo "error: build failed; last 20 lines of $log:" >&2
-    tail -20 "$log" >&2
+    echo "error: build failed (full log: $log). Compiler errors:" >&2
+    grep -E '^[^ ].*: error: ' "$log" | sort -u | head -20 >&2 || tail -20 "$log" >&2
     exit 1
 fi
 
