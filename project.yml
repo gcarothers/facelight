@@ -1,3 +1,5 @@
+# Copyright 2026 Gavin Carothers
+# SPDX-License-Identifier: Apache-2.0
 # XcodeGen spec for FaceLight. Generate the project with `xcodegen generate`; the .xcodeproj is not committed.
 name: FaceLight
 options:

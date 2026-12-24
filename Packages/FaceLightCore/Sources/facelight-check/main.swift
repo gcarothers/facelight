@@ -1,3 +1,6 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+
 // facelight-check: the hardware check for FaceLight's light control. Run it before installing.
 //
 // It changes Gavin's real lights: reads both, sets both to 3900K at 10%, then sets both to 0% and

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright 2026 Gavin Carothers
+# SPDX-License-Identifier: Apache-2.0
 # Builds FaceLight for release and installs it to /Applications, replacing any running copy.
 # Run the hardware check first (see README): this script does not touch the lights.
 set -euo pipefail

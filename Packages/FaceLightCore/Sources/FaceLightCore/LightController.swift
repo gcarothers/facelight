@@ -1,3 +1,6 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+
 import Foundation
 
 /// One light and the color temperature and intensity it should end up at.

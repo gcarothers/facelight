@@ -1,3 +1,6 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+
 import Foundation
 
 /// The one thing light control needs from the mesh: send an Amaran payload to a light, and read a

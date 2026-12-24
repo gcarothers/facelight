@@ -1,3 +1,6 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+
 import Foundation
 
 /// Turns what Gavin asked for (Lights On, Lights Off, a slider value) into light targets.

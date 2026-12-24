@@ -1,3 +1,6 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+
 import Foundation
 
 /// Matches incoming Amaran state replies to reads waiting on them.

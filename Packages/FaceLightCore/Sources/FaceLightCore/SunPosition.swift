@@ -1,3 +1,7 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+// Portions ported from suncalc (BSD 2-Clause License); see NOTICE.
+
 import Foundation
 
 /// Sun altitude and solar noon, ported from suncalc 1.9 (`getPosition` and `getTimes().solarNoon`),

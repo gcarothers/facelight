@@ -1,3 +1,7 @@
+// Copyright 2026 Gavin Carothers
+// SPDX-License-Identifier: Apache-2.0
+// Portions ported from amaran-cli (MIT License); see NOTICE.
+
 import Foundation
 
 /// The time-of-day levels Lights On uses.
