@@ -215,8 +215,22 @@ continue with the other light. The app never reports success without a matching 
   keeps increasing across launches, which the lights' replay protection needs.
 - If `mesh.json` is missing or unreadable, the menu says so and the buttons are disabled.
 
-Reading amaran-cli's file is a stopgap that keeps one source of keys while both tools exist. When
-amaran-cli is retired, the keys move into FaceLight's keychain entry (see "Later").
+**Own keys (added 2026-12-24, approved by Gavin).** FaceLight keeps its own copy of the keys, so
+it no longer depends on amaran-cli:
+
+- The network key, app key and each light's name, address and device key live in one
+  generic-password item in the login keychain (service `name.carothers.FaceLight.mesh`).
+- On launch FaceLight uses that item. Only if there is none does it read amaran-cli's `mesh.json`,
+  validate it as before, and save it to the item; it never reads the file again.
+- With neither, the menu says "No mesh keys: install amaran-cli's mesh.json once to import them".
+- `facelight-check` reads the same item, through the same code. Being a separate, unsigned binary,
+  it gets a Keychain prompt; it never imports, so the item stays owned by the app.
+- Tests use the real keychain under a test-only service name.
+
+Where the keys come from in the first place: Amaran Desktop created the network and stores the keys
+in its `amaran.db`; amaran-cli's `ble import` copied them to `mesh.json`. Neither amaran-cli nor
+FaceLight can pair a light, so a factory-reset light needs an Aputure app to pair it again. Pairing
+from FaceLight through NordicMesh is a possible later project (see "Later").
 
 ### Shortcuts
 
@@ -268,7 +282,7 @@ were addressed to 0x0001 and were delivered once 0x0001 was in the proxy filter.
 - **Hue**: turn office Hue lights on and off with the call, through the Hue bridge REST API (HomeKit
   is only available to Mac Catalyst apps). amaran-cli's `src/hue/bridge.ts` has working pairing code
   to port.
-- **Own keys**: import the mesh keys once into the keychain and stop reading amaran-cli's file.
+- **Pairing**: provision a factory-reset light from FaceLight with NordicMesh, so recovering from a reset needs no Aputure app. Unknown whether the Ace 25c needs Aputure-specific setup after provisioning; start with a test on one light.
 
 ## Left to the builder
 
