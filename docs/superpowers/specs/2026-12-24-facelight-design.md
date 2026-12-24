@@ -88,7 +88,7 @@ Known-good vectors from the spike (hex, payload only):
 
 ### Location approaches
 
-CoreLocation (chosen by Gavin) versus a fixed coordinate in `Settings.swift`. The fixed coordinate
+CoreLocation (Gavin suggested it; the details above are the design's proposal) versus a fixed coordinate in `Settings.swift`. The fixed coordinate
 avoids a permission prompt but is wrong whenever the Mac is somewhere else.
 
 ## Approaches considered
