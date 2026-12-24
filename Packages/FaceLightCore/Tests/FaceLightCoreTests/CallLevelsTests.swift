@@ -60,5 +60,6 @@ func altitudeMatchesSuncalc(_ time: String, _ degrees: Double) {
     #expect(Settings.keyLightName == "Left")
     #expect(Settings.fillLightName == "Right")
     #expect(Settings.appAddress == 0x7FFC)
-    #expect(Settings.meshFileURL.path.hasSuffix("/Library/Application Support/amaran-cli/ble/mesh.json"))
+    #expect(Settings.amaranCliMeshFileURL.path.hasSuffix("/Library/Application Support/amaran-cli/ble/mesh.json"))
+    #expect(MeshKeychain.app.service == "name.carothers.FaceLight.mesh")
 }

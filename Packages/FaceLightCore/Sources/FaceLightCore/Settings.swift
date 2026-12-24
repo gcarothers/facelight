@@ -48,8 +48,9 @@ public enum Settings {
     public static let meshUUID = UUID(uuidString: "3F6A2C1E-8B4D-4E9A-B7C2-5D1E0F9A6B42")!
     public static let provisionerUUID = UUID(uuidString: "C81D4E2F-6A3B-4F7C-9E10-2B5A7D8C3E91")!
 
-    /// amaran-cli's private mesh configuration, which holds the keys. Read only, never copied.
-    public static var meshFileURL: URL {
+    /// amaran-cli's private mesh configuration. Read once, when FaceLight's keychain item does not
+    /// exist yet, to import the keys into it.
+    public static var amaranCliMeshFileURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appending(path: "Library/Application Support/amaran-cli/ble/mesh.json")
     }

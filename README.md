@@ -12,8 +12,11 @@ Nothing runs in the background between uses. See `docs/superpowers/specs/2026-12
 ## Requirements
 
 - Xcode 27.3 (macOS 27.3 SDK) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-- amaran-cli's mesh configuration at `~/Library/Application Support/amaran-cli/ble/mesh.json`, with
-  lights named `Left` and `Right`. FaceLight reads the keys from it at launch and never copies them.
+- The mesh keys, once: on first launch FaceLight imports amaran-cli's mesh configuration from
+  `~/Library/Application Support/amaran-cli/ble/mesh.json` (lights named `Left` and `Right`) into a
+  login keychain item, "FaceLight mesh keys". After that it only uses the keychain item, and
+  amaran-cli can be removed. The keys came from Amaran Desktop's database, through amaran-cli's
+  `ble import`; a factory-reset light has to be paired again by an Aputure app.
 
 ## Testing
 

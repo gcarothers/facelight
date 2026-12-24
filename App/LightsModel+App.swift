@@ -5,10 +5,11 @@ import FaceLightCore
 import Foundation
 
 extension LightsModel {
-    /// The one model the menu and the Shortcuts actions share, set up from amaran-cli's mesh.json.
+    /// The one model the menu and the Shortcuts actions share, set up from FaceLight's keychain item
+    /// (imported from amaran-cli's mesh.json the first time).
     static let shared: LightsModel = {
         do {
-            let file = try MeshConfig.load(from: Settings.meshFileURL)
+            let file = try MeshSetup.keys(keychain: .app, importingFrom: Settings.amaranCliMeshFileURL)
             guard let key = file.light(named: Settings.keyLightName),
                   let fill = file.light(named: Settings.fillLightName) else {
                 throw MeshConfigError.lightMissing(Settings.keyLightName)
@@ -17,7 +18,7 @@ extension LightsModel {
         } catch let error as MeshConfigError {
             return LightsModel(setupProblem: error.reason)
         } catch {
-            return LightsModel(setupProblem: "Can't set up the mesh network from mesh.json")
+            return LightsModel(setupProblem: "Can't set up the mesh network from the mesh keys")
         }
     }()
 

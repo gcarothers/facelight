@@ -4,10 +4,10 @@
 import Foundation
 import NordicMesh
 
-/// The parts of amaran-cli's `ble/mesh.json` FaceLight uses. The file holds the mesh keys; they are
-/// kept in memory only, and never logged or written anywhere else.
-public struct MeshFile: Decodable, Sendable {
-    public struct Light: Decodable, Sendable, Equatable {
+/// The mesh keys and lights FaceLight uses, in the shape of amaran-cli's `ble/mesh.json`. They are
+/// kept in memory and in FaceLight's keychain item only, and never logged or written anywhere else.
+public struct MeshFile: Codable, Sendable, Equatable {
+    public struct Light: Codable, Sendable, Equatable {
         public let name: String
         public let address: UInt16
         public let deviceKey: String?
@@ -23,6 +23,12 @@ public struct MeshFile: Decodable, Sendable {
     public let appKey: String
     public let lights: [Light]
 
+    public init(netKey: String, appKey: String, lights: [Light]) {
+        self.netKey = netKey
+        self.appKey = appKey
+        self.lights = lights
+    }
+
     public func light(named name: String) -> Light? {
         lights.first { $0.name == name }
     }
@@ -32,6 +38,9 @@ public enum MeshConfigError: Error, Equatable {
     case unreadable(String)
     case lightMissing(String)
     case badKey(String)
+    case noKeys
+    case keychainUnreadable
+    case keychain(Int32)
 
     /// The text the menu shows. Never includes key material.
     public var reason: String {
@@ -39,6 +48,9 @@ public enum MeshConfigError: Error, Equatable {
         case .unreadable: "Can't read amaran-cli's mesh.json"
         case .lightMissing(let name): "mesh.json has no light named \(name)"
         case .badKey(let field): "mesh.json has a malformed \(field)"
+        case .noKeys: "No mesh keys: install amaran-cli's mesh.json once to import them"
+        case .keychainUnreadable: "Can't read FaceLight's mesh keys from the Keychain"
+        case .keychain(let status): "Keychain error \(status) with FaceLight's mesh keys"
         }
     }
 }
@@ -56,10 +68,14 @@ public enum MeshConfig {
         for light in file.lights {
             if let deviceKey = light.deviceKey, !isKey(deviceKey) { throw .badKey("deviceKey of \(light.name)") }
         }
+        try requireCallLights(in: file)
+        return file
+    }
+
+    static func requireCallLights(in file: MeshFile) throws(MeshConfigError) {
         for name in [Settings.keyLightName, Settings.fillLightName] where file.light(named: name) == nil {
             throw .lightMissing(name)
         }
-        return file
     }
 
     /// A Mesh Configuration Database document for NordicMesh's `import(from:)`: FaceLight as the

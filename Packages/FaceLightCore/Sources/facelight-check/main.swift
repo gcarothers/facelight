@@ -12,8 +12,8 @@ import Foundation
 let help = """
 usage: facelight-check
 
-Checks FaceLight's light control against the real Amaran lights (Left and Right in
-amaran-cli's mesh.json), through the same code the app uses:
+Checks FaceLight's light control against the real Amaran lights (Left and Right), with the
+mesh keys in FaceLight's keychain item, through the same code the app uses:
 
   1. reads both lights
   2. sets both to 3900K at 10% and confirms by reading back
@@ -22,6 +22,9 @@ amaran-cli's mesh.json), through the same code the app uses:
 
 Prints one PASS or FAIL line per light and step. Exits 0 only if every line passes.
 Safe to run alongside amaran-cli: FaceLight sends from its own mesh address (0x7FFC).
+
+The keychain item belongs to FaceLight.app, so macOS asks before this tool may read it. If there
+is no item yet, open FaceLight once: it imports the keys from amaran-cli's mesh.json.
 """
 
 if CommandLine.arguments.contains(where: { $0 == "--help" || $0 == "-h" }) {
@@ -49,7 +52,11 @@ if CommandLine.arguments.contains(where: { $0 == "--help" || $0 == "-h" }) {
     let meshFile: MeshFile
     let session: MeshSession
     do {
-        meshFile = try MeshConfig.load(from: Settings.meshFileURL)
+        guard let saved = try MeshKeychain.app.load() else {
+            print("FAIL setup: no mesh keys in the Keychain; open FaceLight once to import them")
+            return 2
+        }
+        meshFile = saved
         session = try MeshSession(meshFile: meshFile)
     } catch let error as MeshConfigError {
         print("FAIL setup: \(error.reason)")
