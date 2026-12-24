@@ -29,10 +29,3 @@ private let rightLight = MeshFile.Light(name: "Right", address: 3, deviceKey: ni
     #expect(Commands.intensity(percent: 150) == 1000)
     #expect(Commands.intensity(percent: -5) == 0)
 }
-
-@Test func throttleAllowsFourPerSecond() {
-    var throttle = SendThrottle()
-    let start = ContinuousClock.now
-    let pattern = [0.0, 0.1, 0.26, 0.3, 0.52].map { throttle.shouldSend(at: start + .milliseconds(Int($0 * 1000))) }
-    #expect(pattern == [true, false, true, false, true])
-}

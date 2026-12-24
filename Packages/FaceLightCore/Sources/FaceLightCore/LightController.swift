@@ -20,6 +20,12 @@ public enum LightResult: Equatable, Sendable {
     /// The light reported this state back.
     case confirmed(name: String, state: FixtureState)
     case failed(name: String, reason: String)
+
+    public var name: String {
+        switch self {
+        case .confirmed(let name, _), .failed(let name, _): name
+        }
+    }
 }
 
 /// Changes lights and only reports a change once the light has read it back.
@@ -31,11 +37,17 @@ public enum LightResult: Equatable, Sendable {
 
     private let link: LightLink
     private let settleDelay: Duration
+    private let dragInterval: Duration
     private var tail: Task<Void, Never>?
+    /// The newest drag target per light not yet sent, in the order the lights were first dragged.
+    private var pendingDrags: [LightTarget] = []
+    private var dragPump: Task<Void, Never>?
 
-    public init(link: LightLink, settleDelay: Duration = .milliseconds(700)) {
+    public init(link: LightLink, settleDelay: Duration = .milliseconds(700),
+                dragInterval: Duration = .milliseconds(250)) {
         self.link = link
         self.settleDelay = settleDelay
+        self.dragInterval = dragInterval
     }
 
     /// Sets each target in order: send, wait for the light to settle, read back; on a mismatch,
@@ -62,14 +74,45 @@ public enum LightResult: Equatable, Sendable {
         }
     }
 
-    /// For slider drags: sends without reading back, ignoring errors. The release that ends a drag
-    /// goes through `apply`.
-    public func sendUnconfirmed(_ targets: [LightTarget]) async {
-        await serialized { [self] in
-            for target in targets {
-                try? await link.send(AmaranPayload.cct(kelvin: target.kelvin, intensity: target.intensity), to: target.address)
+    /// For slider drags. Keeps only the newest target per light and sends it as soon as the
+    /// lights are free, at most once per `dragInterval`, so a fast drag never queues up stale
+    /// values and the last position is never dropped. Sends without reading back, ignoring errors.
+    public func drag(_ targets: [LightTarget]) {
+        for target in targets {
+            if let index = pendingDrags.firstIndex(where: { $0.address == target.address }) {
+                pendingDrags[index] = target
+            } else {
+                pendingDrags.append(target)
             }
         }
+        if dragPump == nil { dragPump = Task { await pumpDrags() } }
+    }
+
+    /// Ends a drag: the release values replace any drag not yet sent, and are confirmed like `apply`.
+    public func release(_ targets: [LightTarget]) async -> [LightResult] {
+        pendingDrags.removeAll { pending in targets.contains { $0.address == pending.address } }
+        dragPump?.cancel()  // cuts short the wait between sends; a send already started still finishes
+        await waitForDrags()
+        return await apply(targets)
+    }
+
+    func waitForDrags() async {
+        await dragPump?.value
+    }
+
+    private func pumpDrags() async {
+        while !pendingDrags.isEmpty {
+            let batch = pendingDrags
+            pendingDrags = []
+            await serialized { [self] in
+                for target in batch {
+                    try? await link.send(AmaranPayload.cct(kelvin: target.kelvin, intensity: target.intensity), to: target.address)
+                }
+            }
+            // Waits even when nothing is pending, so a move right after this send also waits.
+            try? await Task.sleep(for: dragInterval)
+        }
+        dragPump = nil
     }
 
     private func set(_ target: LightTarget) async -> LightResult {

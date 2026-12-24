@@ -25,7 +25,9 @@ import Observation
     private var fill: MeshFile.Light?
     private var session: MeshSession?
     private var controller: LightController?
-    private var throttle = SendThrottle()
+    /// Counts slider changes per light, so a read-back that finishes after a newer change does not
+    /// move the slider back to the older value.
+    private var edits: [String: Int] = [:]
     private var lastKelvin: [UInt16: Int] = [:]
 
     private init() {
@@ -64,8 +66,8 @@ import Observation
         await run { [lastKelvin] key, fill in Commands.offTargets(key: key, fill: fill, lastKelvin: lastKelvin) }
     }
 
-    /// A brightness slider moved. While dragging, sends are throttled and not confirmed; the release
-    /// is confirmed by a read-back.
+    /// A brightness slider moved. While dragging, only the newest value is sent, unconfirmed; the
+    /// release is confirmed by a read-back.
     func brightnessChanged(_ name: String, percent: Double, editing: Bool) async {
         guard let light = [key, fill].compactMap({ $0 }).first(where: { $0.name == name }) else { return }
         await manual([LightTarget(name: light.name, address: light.address,
@@ -84,10 +86,13 @@ import Observation
 
     private func manual(_ targets: [LightTarget], editing: Bool) async {
         guard let controller, !targets.isEmpty else { return }
+        for target in targets { edits[target.name, default: 0] += 1 }
         if editing {
-            if throttle.shouldSend(at: .now) { await controller.sendUnconfirmed(targets) }
+            controller.drag(targets)
         } else {
-            update(await controller.apply(targets))
+            let editsAtRelease = edits
+            let results = await controller.release(targets)
+            update(results.filter { edits[$0.name] == editsAtRelease[$0.name] })
         }
     }
 

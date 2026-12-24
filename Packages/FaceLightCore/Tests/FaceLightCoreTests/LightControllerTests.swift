@@ -87,10 +87,68 @@ private func confirmed(_ target: LightTarget) -> LightResult {
     #expect(link.log == a + b || link.log == b + a)
 }
 
-@MainActor @Test func sendUnconfirmedDoesNotRead() async {
+private func left(_ intensity: Int) -> LightTarget {
+    LightTarget(name: "Left", address: 8, kelvin: 4110, intensity: intensity)
+}
+
+@MainActor @Test func dragDoesNotRead() async {
     let link = SimulatedLink()
-    await LightController(link: link, settleDelay: .zero).sendUnconfirmed([left, right])
+    let controller = LightController(link: link, settleDelay: .zero)
+    controller.drag([left, right])
+    await controller.waitForDrags()
     #expect(link.log == ["send 8 4110K 300", "send 3 4110K 130"])
+}
+
+@MainActor @Test func dragSendsOnlyTheNewestPendingValue() async {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero)
+    controller.drag([left(100)])
+    controller.drag([left(200)])
+    controller.drag([left(300)])
+    await controller.waitForDrags()
+    #expect(link.log == ["send 8 4110K 300"])
+}
+
+@MainActor @Test func dragNeverDropsTheLastValue() async throws {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero, dragInterval: .milliseconds(200))
+    controller.drag([left(100)])
+    try await Task.sleep(for: .milliseconds(30))  // the first send is out; the next waits for the interval
+    controller.drag([left(200)])
+    controller.drag([left(300)])
+    await controller.waitForDrags()
+    #expect(link.log == ["send 8 4110K 100", "send 8 4110K 300"])
+}
+
+@MainActor @Test func dragSendsAtMostOncePerInterval() async throws {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero, dragInterval: .milliseconds(200))
+    let start = ContinuousClock.now
+    controller.drag([left(100)])
+    try await Task.sleep(for: .milliseconds(30))  // the first send is done well within the interval
+    controller.drag([left(300)])
+    await controller.waitForDrags()
+    #expect(link.log == ["send 8 4110K 100", "send 8 4110K 300"])
+    #expect(ContinuousClock.now - start >= .milliseconds(200))
+}
+
+@MainActor @Test func dragKeepsEachLightsNewestValue() async {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero)
+    controller.drag([left(100), right])
+    controller.drag([left(200)])
+    await controller.waitForDrags()
+    #expect(link.log == ["send 8 4110K 200", "send 3 4110K 130"])
+}
+
+@MainActor @Test func releaseReplacesThePendingDragAndConfirms() async {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero)
+    controller.drag([left(100)])
+    controller.drag([left(200)])
+    let results = await controller.release([left(400)])
+    #expect(link.log == ["send 8 4110K 400", "read 8"])
+    #expect(results == [confirmed(left(400))])
 }
 
 @MainActor @Test func readReportsEachLight() async {
@@ -108,4 +166,21 @@ private func confirmed(_ target: LightTarget) -> LightResult {
     let odd = LightTarget(name: "Left", address: 8, kelvin: 4114, intensity: 300)
     let results = await LightController(link: link, settleDelay: .zero).apply([odd])
     #expect(results == [confirmed(left)])
+}
+
+@MainActor @Test func releaseDoesNotWaitOutTheDragInterval() async throws {
+    let link = SimulatedLink()
+    let controller = LightController(link: link, settleDelay: .zero, dragInterval: .seconds(2))
+    let start = ContinuousClock.now
+    controller.drag([left(100)])
+    try await Task.sleep(for: .milliseconds(30))
+    let results = await controller.release([left(400)])
+    #expect(ContinuousClock.now - start < .seconds(1))
+    #expect(link.log == ["send 8 4110K 100", "send 8 4110K 400", "read 8"])
+    #expect(results == [confirmed(left(400))])
+}
+
+@Test func resultNamesItsLight() {
+    #expect(confirmed(left).name == "Left")
+    #expect(LightResult.failed(name: "Right", reason: "could not connect").name == "Right")
 }
