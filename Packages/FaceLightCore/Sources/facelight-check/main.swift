@@ -15,6 +15,7 @@ amaran-cli's mesh.json), through the same code the app uses:
   1. reads both lights
   2. sets both to 3900K at 10% and confirms by reading back
   3. sets both to 0% and confirms by reading back (always runs, so the lights end dark)
+  4. disconnects, then reads both again, which forces a fresh connection
 
 Prints one PASS or FAIL line per light and step. Exits 0 only if every line passes.
 Safe to run alongside amaran-cli: FaceLight sends from its own mesh address (0x7FFC).
@@ -66,7 +67,10 @@ if CommandLine.arguments.contains(where: { $0 == "--help" || $0 == "-h" }) {
     let dark = report("set dark", await controller.apply(
         Commands.offTargets(key: key, fill: fill, lastKelvin: [key.address: 3900, fill.address: 3900])
     )) { $0.intensity == 0 }
-    return read && lit && dark ? 0 : 1
+    // FaceLight disconnects after 30 s idle; the next use must reconnect and still get replies.
+    session.disconnect()
+    let reconnect = report("read after reconnect", await controller.read([key, fill]))
+    return read && lit && dark && reconnect ? 0 : 1
 }
 
 Task { @MainActor in

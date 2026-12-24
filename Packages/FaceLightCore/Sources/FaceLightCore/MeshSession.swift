@@ -19,6 +19,7 @@ import os
     static let replyTimeout: Duration = .seconds(4)
     /// Amaran firmware addresses every reply to the original provisioner.
     static let amaranReplyAddress: UInt16 = 0x0001
+    static let filterAddresses: Set<Address> = [Settings.appAddress, amaranReplyAddress]
 
     private let manager: MeshNetworkManager
     private let applicationKey: ApplicationKey
@@ -42,7 +43,7 @@ import os
         super.init()
         manager.delegate = self
         manager.proxyFilter.delegate = self
-        manager.proxyFilter.initialState = .acceptList(addresses: [Settings.appAddress, Self.amaranReplyAddress])
+        manager.proxyFilter.initialState = .acceptList(addresses: Self.filterAddresses)
         #if DEBUG
         manager.logger = self
         #endif
@@ -71,10 +72,20 @@ import os
     public func disconnect() {
         idleDisconnect?.cancel()
         idleDisconnect = nil
+        let wasConnected = bearer != nil
         bearer?.close()
         bearer = nil
         bearerOpen = false
+        filterAcknowledged = false
         manager.transmitter = nil
+        if wasConnected { proxyClosed() }
+    }
+
+    /// NordicMesh sends the proxy filter only when a beacon arrives while it believes no proxy is
+    /// connected, and it does not notice a bearer closing on its own. Without this, every connection
+    /// after the first never gets a filter, so no replies arrive (and `connect` times out).
+    private func proxyClosed() {
+        manager.proxyFilter.proxyDidDisconnect()
     }
 
     // MARK: - Connecting
@@ -175,6 +186,7 @@ extension MeshSession: @preconcurrency BearerDelegate {
         guard bearer === self.bearer else { return }
         bearerOpen = false
         filterAcknowledged = false
+        proxyClosed()
     }
 }
 
@@ -188,8 +200,10 @@ extension MeshSession: @preconcurrency MeshNetworkDelegate {
 extension MeshSession: @preconcurrency ProxyFilterDelegate {
     public func proxyFilterUpdated(type: ProxyFilerType, addresses: Set<Address>) {}
 
+    /// Only the proxy's acknowledgement of FaceLight's own accept list counts. `proxyDidDisconnect()`
+    /// also reports an acknowledgement, of an empty list, which must not count.
     public func proxyFilterUpdateAcknowledged(type: ProxyFilerType, listSize: UInt16) {
-        filterAcknowledged = true
+        if type == .acceptList, Int(listSize) == Self.filterAddresses.count, bearerOpen { filterAcknowledged = true }
     }
 
     public func proxyFilterLimitReached(type: ProxyFilerType, maxSize: UInt16) {}
