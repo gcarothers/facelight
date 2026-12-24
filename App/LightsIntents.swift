@@ -9,7 +9,7 @@ struct LightsOnIntent: AppIntent {
     static let openAppWhenRun = false
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        try LightsSummary.result(for: await LightsModel.shared.lightsOn())
+        try LightsSummary.result(for: await LightsModel.shared.lightsOnHere())
     }
 }
 

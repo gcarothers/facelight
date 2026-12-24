@@ -10,6 +10,26 @@ struct MenuView: View {
             if let notice = model.notice {
                 Text(notice).font(.callout).foregroundStyle(.orange)
             }
+            lightControls
+                .disabled(model.busy || !model.controlsEnabled)
+            Divider()
+            Toggle("Open at Login", isOn: $openAtLogin)
+                .onChange(of: openAtLogin) { _, on in
+                    LoginItem.setEnabled(on)
+                    openAtLogin = LoginItem.isEnabled
+                }
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        }
+        .buttonStyle(.borderless)
+        .padding(14)
+        .frame(width: 320)
+        .task { await model.refresh() }
+    }
+
+    /// The sliders and Lights On/Off, disabled while a command runs or when the lights can't be
+    /// reached at all. Open at Login and Quit stay usable.
+    private var lightControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach($model.rows) { $row in
                 VStack(alignment: .leading, spacing: 2) {
                     sliderRow(label: row.name, value: $row.percent, range: 0...100,
@@ -29,21 +49,9 @@ struct MenuView: View {
                 await model.kelvinChanged(value, editing: editing)
             }
             Divider()
-            Button("Lights On") { Task { _ = await model.lightsOn() } }
+            Button("Lights On") { Task { _ = await model.lightsOnHere() } }
             Button("Lights Off") { Task { _ = await model.lightsOff() } }
-            Divider()
-            Toggle("Open at Login", isOn: $openAtLogin)
-                .onChange(of: openAtLogin) { _, on in
-                    LoginItem.setEnabled(on)
-                    openAtLogin = LoginItem.isEnabled
-                }
-            Button("Quit") { NSApplication.shared.terminate(nil) }
         }
-        .buttonStyle(.borderless)
-        .disabled(model.busy || !model.controlsEnabled)
-        .padding(14)
-        .frame(width: 320)
-        .task { await model.refresh() }
     }
 
     /// A labeled slider that reports each move while dragging (`editing: true`) and the release.

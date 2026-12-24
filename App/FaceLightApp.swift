@@ -1,4 +1,5 @@
 import AppKit
+import FaceLightCore
 import SwiftUI
 
 @main

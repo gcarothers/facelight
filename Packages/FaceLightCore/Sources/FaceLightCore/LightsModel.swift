@@ -1,74 +1,68 @@
-import FaceLightCore
 import Foundation
 import Observation
 
-/// What the menu shows and does. The menu and the Shortcuts actions share the one instance.
-@MainActor @Observable final class LightsModel {
-    static let shared = LightsModel()
-
-    struct LightRow: Identifiable {
-        let name: String
-        var percent: Double
-        var failure: String?
-        var id: String { name }
+/// What the menu shows and does: the lights' state as last read back, and the commands. The menu
+/// and the Shortcuts actions share one instance.
+@MainActor @Observable public final class LightsModel {
+    public struct LightRow: Identifiable {
+        public let name: String
+        public var percent: Double
+        public var failure: String?
+        public var id: String { name }
     }
 
-    var rows = [LightRow(name: Settings.keyLightName, percent: 0), LightRow(name: Settings.fillLightName, percent: 0)]
-    var kelvin = Double(Settings.nightLevels.kelvin)
-    private(set) var busy = false
-    private(set) var notice: String?
-    private(set) var hasWarning = false
-    private(set) var controlsEnabled = false
-    var anyLit: Bool { rows.contains { $0.failure == nil && $0.percent > 0 } }
+    public var rows = [LightRow(name: Settings.keyLightName, percent: 0), LightRow(name: Settings.fillLightName, percent: 0)]
+    public var kelvin = Double(Settings.nightLevels.kelvin)
+    public private(set) var busy = false
+    public private(set) var notice: String?
+    public private(set) var hasWarning = false
+    public private(set) var controlsEnabled = false
+    public var anyLit: Bool { rows.contains { $0.failure == nil && $0.percent > 0 } }
 
     private var key: MeshFile.Light?
     private var fill: MeshFile.Light?
-    private var session: MeshSession?
     private var controller: LightController?
     /// Counts slider changes per light, so a read-back that finishes after a newer change does not
     /// move the slider back to the older value.
     private var edits: [String: Int] = [:]
     private var lastKelvin: [UInt16: Int] = [:]
 
-    private init() {
-        do {
-            let file = try MeshConfig.load(from: Settings.meshFileURL)
-            key = file.light(named: Settings.keyLightName)
-            fill = file.light(named: Settings.fillLightName)
-            let session = try MeshSession(meshFile: file)
-            self.session = session
-            controller = LightController(link: session)
-            controlsEnabled = true
-        } catch let error as MeshConfigError {
-            notice = error.reason
-        } catch {
-            notice = "Can't set up the mesh network from mesh.json"
-        }
+    public init(controller: LightController, key: MeshFile.Light, fill: MeshFile.Light) {
+        self.controller = controller
+        self.key = key
+        self.fill = fill
+        controlsEnabled = true
+    }
+
+    /// The lights can't be reached at all, for example because mesh.json is unreadable: the menu
+    /// shows `problem` and every command fails with it.
+    public init(setupProblem problem: String) {
+        notice = problem
     }
 
     /// Reads both lights so the menu shows their real state. Called when the menu opens.
-    func refresh() async {
+    public func refresh() async {
         guard let controller, let key, let fill, !busy else { return }
         busy = true
         defer { busy = false }
         update(await controller.read([key, fill]))
     }
 
-    func lightsOn() async -> [LightResult] {
-        let (levels, usedNightFallback) = CallLevels.levels(at: .now, location: LocationProvider.shared.lastKnown)
-        LocationProvider.shared.refresh()
+    /// Levels for the time of day at `location`; the night levels, with a notice, without one.
+    public func lightsOn(location: Coordinate?, at date: Date = .now) async -> [LightResult] {
+        let (levels, usedNightFallback) = CallLevels.levels(at: date, location: location)
         let results = await run { key, fill in Commands.onTargets(levels, key: key, fill: fill) }
         if controlsEnabled { notice = usedNightFallback ? "No location; using night levels" : nil }
         return results
     }
 
-    func lightsOff() async -> [LightResult] {
+    public func lightsOff() async -> [LightResult] {
         await run { [lastKelvin] key, fill in Commands.offTargets(key: key, fill: fill, lastKelvin: lastKelvin) }
     }
 
     /// A brightness slider moved. While dragging, only the newest value is sent, unconfirmed; the
     /// release is confirmed by a read-back.
-    func brightnessChanged(_ name: String, percent: Double, editing: Bool) async {
+    public func brightnessChanged(_ name: String, percent: Double, editing: Bool) async {
         guard let light = [key, fill].compactMap({ $0 }).first(where: { $0.name == name }) else { return }
         await manual([LightTarget(name: light.name, address: light.address,
                                   kelvin: Commands.manualKelvin(kelvin), intensity: Commands.intensity(percent: percent))],
@@ -76,7 +70,7 @@ import Observation
     }
 
     /// The color temperature slider moved. Both lights always get the same color temperature.
-    func kelvinChanged(_ kelvin: Double, editing: Bool) async {
+    public func kelvinChanged(_ kelvin: Double, editing: Bool) async {
         let targets = zip([key, fill], rows).compactMap { light, row in
             light.map { LightTarget(name: $0.name, address: $0.address, kelvin: Commands.manualKelvin(kelvin),
                                     intensity: Commands.intensity(percent: row.percent)) }
