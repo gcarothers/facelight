@@ -18,6 +18,7 @@ call and off afterwards. Success is that Gavin never has to fix his lights befor
 - **On** sets both lights to levels that follow the time of day, computed once when pressed and held
   for the whole call (no updates during the call).
 - **Off** sets both lights to 0%.
+- Manual controls: a brightness slider per light and one shared color temperature slider.
 - Shows each light's state as read back from the light.
 - Shortcuts actions **Lights On** and **Lights Off**, replacing Gavin's existing "Start Video Call"
   and "End Video Call" shortcuts, which today run shell scripts.
@@ -30,7 +31,9 @@ call and off afterwards. Success is that Gavin never has to fix his lights befor
   not mean reworking light control. Replacing the shortcuts loses nothing today: amaran-cli's config
   has no Hue bridge paired and no `videoCall.hueLights`, so its `video-call` only drives the two
   Amarans.
-- Weather, cloud cover, max-lux calibration, the multiple curve types, effects, HSI color, fan control,
+- Full color (HSI), although the Ace 25c supports it. It is planned for the next version (see
+  "Later"); this version sets color temperature only.
+- Weather, cloud cover, max-lux calibration, the multiple curve types, effects, fan control,
   groups, scenes, the web dashboard, the circadian service. amaran-cli has all of these; FaceLight
   needs none.
 - Provisioning lights or managing the mesh. The lights are already on a mesh; FaceLight joins it with
@@ -113,8 +116,9 @@ Gavin chose approach 1 once the spike passed.
 A menu bar icon (a light symbol). Its menu:
 
 ```
-Left   3900K 32%
-Right  3900K 14%
+Left        [━━━━━━●━━━━━━━]  32%
+Right       [━━━●━━━━━━━━━━]  14%
+Color temp  [━━━━━━━●━━━━━━]  3900K
 ──────────────
 Lights On
 Lights Off
@@ -123,9 +127,10 @@ Open at Login  ✓
 Quit
 ```
 
-- The status lines show the last state read back from each light, or `Left  not reached` with a
-  short reason when a light failed. They are refreshed when the menu opens, and after each On or Off.
-- While a command runs, the status lines read `working…` and both buttons are disabled.
+- The sliders show the last state read back from the lights. They are refreshed when the menu
+  opens, and after every change. A light that failed shows its slider disabled and a short reason
+  under it (`Left  not reached: no light found nearby`).
+- While On or Off runs, the controls show `working…` and are disabled.
 - If either light fails, the icon shows a warning badge until the next success, and the status line
   names the failure (for example, "no light found nearby" or "did not confirm the change").
 
@@ -158,6 +163,19 @@ The key/fill assignment and the night/day levels are constants in one settings f
   Shortcuts quick.
 - With no stored location (permission denied, or no fix yet), On uses the night levels (Left 24%,
   Right 10%, 2700K), and the menu shows "No location; using night levels". The lights always come on.
+
+### Manual controls
+
+- **Brightness**: one slider per light, 0-100%.
+- **Color temp**: one slider for both lights, 2300-10000K (the Ace 25c's full range), in 10K steps.
+  Both lights always get the same color temperature, as with Lights On.
+- While a slider is dragged, changes are sent at most about 4 times a second, without waiting for
+  read-back, so the mesh is not flooded. On release, the final value is sent and confirmed as in
+  "Applying a change".
+- If the two lights report different color temperatures (set by another tool), the slider shows
+  Left's value; the next color temperature change sets both.
+- Lights On and Lights Off move the sliders to the new read-back state.
+- No Shortcuts action for manual levels in this version.
 
 ### Lights Off
 
@@ -241,6 +259,8 @@ were addressed to 0x0001 and were delivered once 0x0001 was in the proxy filter.
 
 ## Later
 
+- **Full color**: the Ace 25c supports HSI color (amaran-cli's `hsiPacket` in `src/ble/telink.ts`
+  has the payload). Planned for the next version.
 - **Hue**: turn office Hue lights on and off with the call, through the Hue bridge REST API (HomeKit
   is only available to Mac Catalyst apps). amaran-cli's `src/hue/bridge.ts` has working pairing code
   to port.
