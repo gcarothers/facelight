@@ -19,27 +19,31 @@ struct FaceLightApp: App {
     }
 }
 
-/// The menu bar icon: a lightbulb, filled and with rays while a light is on, with a small warning triangle over
-/// its corner while a light has failed. There is no SF Symbol for the badged bulb, so it is drawn.
+/// The menu bar icon: a lightbulb, filled and with rays while a light is on, with a small warning
+/// triangle over its corner while a light has failed. Both bulbs are drawn on a canvas the size of
+/// the one with rays, so the menu bar item keeps its width; the plain bulb sits centered at the
+/// bottom, where the bulb with rays has its base. There is no SF Symbol for the badged bulb.
 enum MenuBarIcon {
     static func image(lit: Bool, warning: Bool) -> NSImage {
         let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-        let bulb = NSImage(systemSymbolName: lit ? "lightbulb.max.fill" : "lightbulb", accessibilityDescription: "FaceLight")!
-            .withSymbolConfiguration(configuration)!
-        guard warning else {
-            bulb.isTemplate = true
-            return bulb
+        func symbol(_ name: String) -> NSImage {
+            NSImage(systemSymbolName: name, accessibilityDescription: "FaceLight")!.withSymbolConfiguration(configuration)!
         }
+        let canvas = symbol("lightbulb.max.fill").size
+        let bulb = symbol(lit ? "lightbulb.max.fill" : "lightbulb")
         let badge = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Light failed")!
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 8, weight: .bold))!
-        let size = NSSize(width: bulb.size.width + 4, height: bulb.size.height)
+        let size = NSSize(width: canvas.width + (warning ? 4 : 0), height: canvas.height)
         let image = NSImage(size: size, flipped: false) { _ in
-            bulb.draw(in: NSRect(origin: .zero, size: bulb.size))
-            badge.draw(in: NSRect(x: size.width - badge.size.width, y: 0, width: badge.size.width, height: badge.size.height))
+            bulb.draw(in: NSRect(x: (canvas.width - bulb.size.width) / 2, y: 0,
+                                 width: bulb.size.width, height: bulb.size.height))
+            if warning {
+                badge.draw(in: NSRect(x: size.width - badge.size.width, y: 0, width: badge.size.width, height: badge.size.height))
+            }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "FaceLight: a light failed"
+        image.accessibilityDescription = warning ? "FaceLight: a light failed" : "FaceLight"
         return image
     }
 }
