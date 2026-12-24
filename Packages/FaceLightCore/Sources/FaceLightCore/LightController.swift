@@ -51,11 +51,24 @@ public enum LightResult: Equatable, Sendable {
     }
 
     /// Sets each target in order: send, wait for the light to settle, read back; on a mismatch,
-    /// send and read once more. A light that fails does not stop the next one.
+    /// send and read once more. A light that fails does not stop the next one, but a failed
+    /// connection fails the rest at once: every light is reached through the same connection.
+    ///
+    /// Replaces any drag value not yet sent to these lights, which would otherwise undo this.
     public func apply(_ targets: [LightTarget]) async -> [LightResult] {
-        await serialized { [self] in
+        pendingDrags.removeAll { pending in targets.contains { $0.address == pending.address } }
+        return await serialized { [self] in
             var results: [LightResult] = []
-            for target in targets { results.append(await set(target)) }
+            var connectionFailure: String?
+            for target in targets {
+                if let connectionFailure {
+                    results.append(.failed(name: target.name, reason: connectionFailure))
+                    continue
+                }
+                let (result, error) = await set(target)
+                results.append(result)
+                if let error, Self.isConnectionFailure(error) { connectionFailure = Self.reason(for: error) }
+            }
             return results
         }
     }
@@ -63,11 +76,17 @@ public enum LightResult: Equatable, Sendable {
     public func read(_ lights: [MeshFile.Light]) async -> [LightResult] {
         await serialized { [self] in
             var results: [LightResult] = []
+            var connectionFailure: String?
             for light in lights {
+                if let connectionFailure {
+                    results.append(.failed(name: light.name, reason: connectionFailure))
+                    continue
+                }
                 do {
                     results.append(.confirmed(name: light.name, state: try await link.readState(of: light.address)))
                 } catch {
                     results.append(.failed(name: light.name, reason: Self.reason(for: error)))
+                    if Self.isConnectionFailure(error) { connectionFailure = Self.reason(for: error) }
                 }
             }
             return results
@@ -77,6 +96,7 @@ public enum LightResult: Equatable, Sendable {
     /// For slider drags. Keeps only the newest target per light and sends it as soon as the
     /// lights are free, at most once per `dragInterval`, so a fast drag never queues up stale
     /// values and the last position is never dropped. Sends without reading back, ignoring errors.
+    /// The release that ends a drag goes through `apply`.
     public func drag(_ targets: [LightTarget]) {
         for target in targets {
             if let index = pendingDrags.firstIndex(where: { $0.address == target.address }) {
@@ -86,14 +106,6 @@ public enum LightResult: Equatable, Sendable {
             }
         }
         if dragPump == nil { dragPump = Task { await pumpDrags() } }
-    }
-
-    /// Ends a drag: the release values replace any drag not yet sent, and are confirmed like `apply`.
-    public func release(_ targets: [LightTarget]) async -> [LightResult] {
-        pendingDrags.removeAll { pending in targets.contains { $0.address == pending.address } }
-        dragPump?.cancel()  // cuts short the wait between sends; a send already started still finishes
-        await waitForDrags()
-        return await apply(targets)
     }
 
     func waitForDrags() async {
@@ -115,19 +127,25 @@ public enum LightResult: Equatable, Sendable {
         dragPump = nil
     }
 
-    private func set(_ target: LightTarget) async -> LightResult {
+    /// The result, and the error that ended it, if one did.
+    private func set(_ target: LightTarget) async -> (LightResult, Error?) {
         let payload = AmaranPayload.cct(kelvin: target.kelvin, intensity: target.intensity)
         do {
             for _ in 0..<2 {
                 try await link.send(payload, to: target.address)
                 try await Task.sleep(for: settleDelay)
                 let state = try await link.readState(of: target.address)
-                if matches(state, target) { return .confirmed(name: target.name, state: state) }
+                if matches(state, target) { return (.confirmed(name: target.name, state: state), nil) }
             }
-            return .failed(name: target.name, reason: Self.notConfirmed)
+            return (.failed(name: target.name, reason: Self.notConfirmed), nil)
         } catch {
-            return .failed(name: target.name, reason: Self.reason(for: error))
+            return (.failed(name: target.name, reason: Self.reason(for: error)), error)
         }
+    }
+
+    /// True for a failure of the connection itself, as opposed to one light not answering.
+    private static func isConnectionFailure(_ error: Error) -> Bool {
+        (error as? LinkError) != .noReply
     }
 
     /// Compares against what `AmaranPayload.cct` actually sent, after its clamping and rounding.

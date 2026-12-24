@@ -91,7 +91,7 @@ import Observation
             controller.drag(targets)
         } else {
             let editsAtRelease = edits
-            let results = await controller.release(targets)
+            let results = await controller.apply(targets)
             update(results.filter { edits[$0.name] == editsAtRelease[$0.name] })
         }
     }
