@@ -32,8 +32,9 @@ public enum Settings {
     public static let nightLevels = LightLevels(keyPercent: 24, fillPercent: 10, kelvin: 2700)
     public static let dayLevels = LightLevels(keyPercent: 35, fillPercent: 15, kelvin: 5500)
 
-    /// The Ace 25c's color temperature range.
-    public static let kelvinRange = 2300...10000
+    /// The range the Color temp slider covers. The Ace 25c accepts 2300-10000K, but past its white
+    /// LEDs' range the mixed light did not look right to Gavin, so the slider keeps to 2700-6500K.
+    public static let kelvinRange = 2700...6500
 
     /// FaceLight's own mesh unicast address. 0x7FFE belongs to the amaran-cli daemon, 0x7FFD to the
     /// spike, and 0x0001 to Amaran Desktop; reusing any of them would collide sequence numbers.

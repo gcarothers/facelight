@@ -20,8 +20,8 @@ private let rightLight = MeshFile.Light(name: "Right", address: 3, deviceKey: ni
 @Test func manualKelvinClampsAndSteps() {
     #expect(Commands.manualKelvin(3904.9) == 3900)
     #expect(Commands.manualKelvin(3905.1) == 3910)
-    #expect(Commands.manualKelvin(100) == 2300)
-    #expect(Commands.manualKelvin(12000) == 10000)
+    #expect(Commands.manualKelvin(100) == 2700)
+    #expect(Commands.manualKelvin(12000) == 6500)
 }
 
 @Test func percentToIntensity() {

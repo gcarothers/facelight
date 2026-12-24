@@ -167,7 +167,8 @@ The key/fill assignment and the night/day levels are constants in one settings f
 ### Manual controls
 
 - **Brightness**: one slider per light, 0-100%.
-- **Color temp**: one slider for both lights, 2300-10000K (the Ace 25c's full range), in 10K steps.
+- **Color temp**: one slider for both lights, 2700-6500K, in 10K steps. The Ace 25c accepts
+  2300-10000K, but at the top end the light did not look like the number, so Gavin chose 2700-6500K.
   Both lights always get the same color temperature, as with Lights On.
 - While a slider is dragged, changes are sent at most about 4 times a second, without waiting for
   read-back, so the mesh is not flooded. On release, the final value is sent and confirmed as in
