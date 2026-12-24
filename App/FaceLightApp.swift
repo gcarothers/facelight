@@ -19,12 +19,12 @@ struct FaceLightApp: App {
     }
 }
 
-/// The menu bar icon: a lightbulb, filled while a light is on, with a small warning triangle over
+/// The menu bar icon: a lightbulb, filled and with rays while a light is on, with a small warning triangle over
 /// its corner while a light has failed. There is no SF Symbol for the badged bulb, so it is drawn.
 enum MenuBarIcon {
     static func image(lit: Bool, warning: Bool) -> NSImage {
         let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-        let bulb = NSImage(systemSymbolName: lit ? "lightbulb.fill" : "lightbulb", accessibilityDescription: "FaceLight")!
+        let bulb = NSImage(systemSymbolName: lit ? "lightbulb.max.fill" : "lightbulb", accessibilityDescription: "FaceLight")!
             .withSymbolConfiguration(configuration)!
         guard warning else {
             bulb.isTemplate = true

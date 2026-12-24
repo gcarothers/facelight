@@ -29,7 +29,7 @@ struct LightsOffIntent: AppIntent {
 struct FaceLightShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: LightsOnIntent(), phrases: ["Turn on \(.applicationName)"],
-                    shortTitle: "Lights On", systemImageName: "lightbulb.fill")
+                    shortTitle: "Lights On", systemImageName: "lightbulb.max.fill")
         AppShortcut(intent: LightsOffIntent(), phrases: ["Turn off \(.applicationName)"],
                     shortTitle: "Lights Off", systemImageName: "lightbulb")
     }
