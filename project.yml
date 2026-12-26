@@ -33,3 +33,4 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: name.carothers.FaceLight
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
